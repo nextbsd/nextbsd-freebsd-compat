@@ -323,3 +323,15 @@ the Startup Manager takes it), and `stand/lua/startup.lua`, run under
 `pcall` so an error is printed and the boot goes on. Its images,
 `nextbsd-startup-*.png` (1x, 2x, and `-dark` for a black screen), are in
 `src-overlay/stand/images/`.
+
+## `0023`: libarchive.pc
+
+FreeBSD's copy of libarchive leaves out upstream's `build/` directory, and
+`libarchive.pc.in` with it, so world installs no `libarchive.pc`. A program
+that asks pkg-config for libarchive fails, and because pkg-config fails the
+whole query it also loses every other library on that line: DingusPPC in
+Software.app's catalog asks for `libcurl libarchive` and linked without
+`-lcurl` (nextbsd/apps-software#22). `lib/libarchive/Makefile` now writes
+`libarchive.pc` in upstream's form, with the version from `archive.h` and
+`Libs.private` from `LIBADD`, and installs it through `PCFILES` as `libz.pc`
+is.

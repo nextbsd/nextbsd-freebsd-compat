@@ -1,0 +1,60 @@
+From 8740cacbd45817dfdbb4d69890d9c3ffc7fd0030 Mon Sep 17 00:00:00 2001
+From: pkgdemon <pkgdemonteam@gmail.com>
+Date: Fri, 4 Dec 2026 20:29:55 -0600
+Subject: [PATCH] NextBSD: libarchive: install libarchive.pc
+
+FreeBSD's copy of libarchive leaves out upstream's build/ directory,
+so world installs no libarchive.pc. Programs that ask pkg-config for
+libarchive then fail outright, and since pkg-config fails the whole
+query, they lose every other library on the same line: DingusPPC in
+Software.app's catalog asks for "libcurl libarchive" and so linked
+without -lcurl.
+
+Write libarchive.pc in upstream's form: the version from archive.h's
+ARCHIVE_VERSION_ONLY_STRING, Libs.private from LIBADD. It installs in
+/usr/libdata/pkgconfig through PCFILES, as libz.pc does.
+
+Carried out-of-tree for NextBSD.
+---
+ lib/libarchive/Makefile | 27 +++++++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/lib/libarchive/Makefile b/lib/libarchive/Makefile
+index 4e32dcf..250468b 100644
+--- a/lib/libarchive/Makefile
++++ b/lib/libarchive/Makefile
+@@ -412,4 +412,31 @@ MLINKS+=	libarchive.3 archive.3
+ HAS_TESTS=
+ SUBDIR.${MK_TESTS}+= tests
+ 
++# NextBSD: install libarchive.pc. FreeBSD's copy of libarchive leaves out
++# upstream's build/ directory and libarchive.pc.in with it, so the file is
++# written here, in upstream's form: the version from archive.h, and
++# Libs.private from LIBADD above.
++LA_VERSION!=	sed -n 's/^\#define[[:space:]]*ARCHIVE_VERSION_ONLY_STRING[[:space:]]*"\(.*\)"/\1/p' \
++			${_LIBARCHIVEDIR}/libarchive/archive.h
++LA_LIBS_PRIVATE=	${LIBADD:S/^/-l/}
++
++CLEANFILES+=	libarchive.pc
++PCFILES=	libarchive.pc
++
++libarchive.pc: ${_LIBARCHIVEDIR}/libarchive/archive.h
++	{ \
++	echo 'prefix=/usr'; \
++	echo 'exec_prefix=$${prefix}'; \
++	echo 'libdir=${LIBDIR}'; \
++	echo 'includedir=${INCLUDEDIR}'; \
++	echo ''; \
++	echo 'Name: libarchive'; \
++	echo 'Description: library that can create and read several streaming archive formats'; \
++	echo 'Version: ${LA_VERSION}'; \
++	echo 'Cflags: -I$${includedir}'; \
++	echo 'Cflags.private: -DLIBARCHIVE_STATIC'; \
++	echo 'Libs: -L$${libdir} -larchive'; \
++	echo 'Libs.private: ${LA_LIBS_PRIVATE}'; \
++	} > ${.TARGET}
++
+ .include <bsd.lib.mk>
+-- 
+2.54.0 (Apple Git-157)
+
