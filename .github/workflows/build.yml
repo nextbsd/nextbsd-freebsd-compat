@@ -30,6 +30,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # The release this build publishes, and takes the other repositories' builds
+  # from: `continuous` on main, `beta-build` on the beta branch
+  # (nextbsd/nextbsd#796). The file is the same on both branches.
+  BUILD_RELEASE: ${{ (github.base_ref || github.ref_name) == 'beta' && 'beta-build' || 'continuous' }}
   FREEBSD_BRANCH: releng/15.1
   # Full FreeBSD world, EXTERNAL ports-llvm19 toolchain via --cross-bindir: NO base
   # compiler is built or installed. WITHOUT_TOOLCHAIN=yes gates the cross-tools
@@ -65,7 +69,7 @@ jobs:
       # Per-arch toolchain image (the same one the kernel/modules builds use).
       # Both arches cross-build on the x86_64 runner — clang cross-compiles, no
       # emulation. The toolchain repo publishes both amd64-* and arm64-* tags.
-      image: ghcr.io/nextbsd/nextbsd-toolchain:${{ matrix.target }}-${{ (github.event.client_payload.fbsd_sha || inputs.fbsd_sha) && format('fbsd-{0}', github.event.client_payload.fbsd_sha || inputs.fbsd_sha) || 'latest' }}
+      image: ghcr.io/nextbsd/nextbsd-toolchain:${{ matrix.target }}-${{ (github.event.client_payload.fbsd_sha || inputs.fbsd_sha) && format('fbsd-{0}', github.event.client_payload.fbsd_sha || inputs.fbsd_sha) || (github.base_ref || github.ref_name) == 'beta' && 'beta' || 'latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -219,9 +223,9 @@ jobs:
   # name/layout are identical, so nextbsd-pkg is unaffected. PRs build but never
   # reach here (gated on refs/heads/main).
   publish:
-    name: publish continuous
+    name: publish
     needs: base
-    if: github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/beta' && github.event_name == 'workflow_dispatch'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -237,11 +241,11 @@ jobs:
           find artifacts -name 'nextbsd-base-*.tar.gz' -exec cp {} out/ \;
           ls -lh out/
 
-      - name: Publish to continuous release
+      - name: Publish to release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: continuous
-          name: Continuous base build
+          tag_name: ${{ env.BUILD_RELEASE }}
+          name: ${{ env.BUILD_RELEASE == 'beta-build' && 'Beta' || 'Continuous' }} base build
           body: |
             Rolling from-source base (full buildworld), refreshed on every
             successful `main` build. Consumed by nextbsd

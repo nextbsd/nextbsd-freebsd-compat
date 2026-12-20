@@ -15,7 +15,7 @@ ARCH="${ARCH:?set ARCH (amd64|arm64)}"
 SELFDIR="$(cd "$(dirname "$0")" && pwd)"
 ALLOWLIST="${ALLOWLIST:-$SELFDIR/collisions}"
 # NextBSD-userland publishes its file set as the continuous release tarball.
-UL_URL="${UL_URL:-https://github.com/nextbsd/nextbsd-userland/releases/download/continuous/nextbsd-userland-${ARCH}.tar.gz}"
+UL_URL="${UL_URL:-https://github.com/nextbsd/nextbsd-userland/releases/download/${BUILD_RELEASE:-continuous}/nextbsd-userland-${ARCH}.tar.gz}"
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 [ -d "$STAGE" ]     || { echo "FATAL: stage dir $STAGE missing" >&2; exit 2; }
@@ -23,7 +23,16 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
 # 1. Userland file list (STAGE-relative: drop leading ./, drop dir entries, blanks).
 echo "Fetching userland file list: $UL_URL"
-curl -fsSL "$UL_URL" -o "$tmp/ul.tgz"
+code=$(curl -sSL -o "$tmp/ul.tgz" -w '%{http_code}' "$UL_URL")
+if [ "$code" = 404 ] && [ "${BUILD_RELEASE:-continuous}" = beta-build ]; then
+    # The userland is built against this base, so the first Beta base comes
+    # before any Beta userland: use Continuous's list, and build the base again
+    # once there is a Beta userland. Any other failure still fails the build.
+    echo "::warning::no beta-build userland yet; using Continuous's file list. Build this again after the userland."
+    curl -fsSL "$(printf '%s' "$UL_URL" | sed 's#/beta-build/#/continuous/#')" -o "$tmp/ul.tgz"
+elif [ "$code" != 200 ]; then
+    echo "FATAL: $UL_URL answered $code" >&2; exit 2
+fi
 tar tzf "$tmp/ul.tgz" | sed -e 's#^\./##' -e '/\/$/d' -e '/^$/d' | sort -u > "$tmp/overlay"
 
 # 2. Staged base: every regular file / symlink, STAGE-relative.
