@@ -1,0 +1,88 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pkgdemon <noreply@example.invalid>
+Date: Mon, 21 Dec 2026 15:55:28 -0600
+Subject: [PATCH] NextBSD: no zfsd, and no libdevdctl
+
+zfsd, FreeBSD's ZFS fault-management daemon, is off by default
+(zfsd_enable="NO"), and NextBSD neither starts nor uses it; libdevdctl,
+its devd client library, has no other user. Neither is built or installed
+any more: lib/Makefile, cddl/usr.sbin/Makefile, the rc.d script list,
+rc.conf's zfsd_enable and /var/db/zfsd go too. Installed systems lose
+them through the base packages, which no longer carry them.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ cddl/usr.sbin/Makefile   | 3 +--
+ etc/mtree/BSD.var.dist   | 3 ---
+ lib/Makefile             | 1 -
+ libexec/rc/rc.conf       | 4 ----
+ libexec/rc/rc.d/Makefile | 1 -
+ 5 files changed, 1 insertion(+), 11 deletions(-)
+
+diff --git a/cddl/usr.sbin/Makefile b/cddl/usr.sbin/Makefile
+index b7f43ffd2..03d46217d 100644
+--- a/cddl/usr.sbin/Makefile
++++ b/cddl/usr.sbin/Makefile
+@@ -10,8 +10,7 @@ SUBDIR.${MK_TESTS}+= tests
+ 
+ SUBDIR.${MK_ZFS}+= \
+ 	zdb \
+-	zhack \
+-	zfsd
++	zhack
+ 
+ .if ${MACHINE_ARCH} == "amd64" || ${MACHINE_ARCH} == "i386"
+ _dtrace=	dtrace
+diff --git a/etc/mtree/BSD.var.dist b/etc/mtree/BSD.var.dist
+index 2594067d1..30eb07320 100644
+--- a/etc/mtree/BSD.var.dist
++++ b/etc/mtree/BSD.var.dist
+@@ -57,9 +57,6 @@
+         ..
+         ports
+         ..
+-        zfsd tags=package=zfs
+-            cases
+-            ..
+         ..
+     ..
+     empty           mode=0555 flags=schg
+diff --git a/lib/Makefile b/lib/Makefile
+index f1d72e025..c74251d2c 100644
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -48,7 +48,6 @@ SUBDIR=	${SUBDIR_BOOTSTRAP} \
+ 	libcompat \
+ 	libcrypt \
+ 	libdevctl \
+-	libdevdctl \
+ 	libdevinfo \
+ 	libdevstat \
+ 	libdl \
+diff --git a/libexec/rc/rc.conf b/libexec/rc/rc.conf
+index fd8f315e1..5bb15ba03 100644
+--- a/libexec/rc/rc.conf
++++ b/libexec/rc/rc.conf
+@@ -85,10 +85,6 @@ zpool_reguid=""		# Set to zpools for which the GUID should be replaced
+ zpool_upgrade=""	# Set to zpools for which the version should be upgraded
+ 			# upon first boot.
+ 
+-# ZFSD support
+-zfsd_enable="NO"	# Set to YES to automatically start the ZFS fault
+-			# management daemon.
+-
+ gptboot_enable="YES"	# GPT boot success/failure reporting.
+ 
+ # GELI disk encryption configuration.
+diff --git a/libexec/rc/rc.d/Makefile b/libexec/rc/rc.d/Makefile
+index 0685b3ff8..16c5a9001 100644
+--- a/libexec/rc/rc.d/Makefile
++++ b/libexec/rc/rc.d/Makefile
+@@ -315,7 +315,6 @@ CONFGROUPS.${MK_ZFS}+=		ZFS
+ ZFSPACKAGE=			zfs
+ ZFS=		zfs \
+ 		zfsbe \
+-		zfsd \
+ 		zfskeys \
+ 		zpool \
+ 		zpoolreguid \

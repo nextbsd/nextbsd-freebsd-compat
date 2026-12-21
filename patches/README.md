@@ -65,6 +65,23 @@ now.
 | `0005` | `sys/sys/efiio.h` | keeps `efi_get_table_ioc`/`efi_waketime_ioc` for `efitable` and `efiwake` |
 | `0024` | `lib/libcasper/libcasper/libcasper_impl.h` | keeps `casper_pdfork()`'s retry without `PD_NOWAITPID` (new in releng/15.2), which upstream compiles out from 1700000, so a NextBSD world still works on an older kernel during an upgrade or channel switch |
 
+## `0025`: clang 19 on releng/15.2
+
+NextBSD keeps clang 19.1.7 for all of 27.x (an LTS compiler; the
+freebsd-base-bump skill). releng/15.2's `share/mk/bsd.sys.mk` turns off
+`-Wc++20-extensions`, `-Wc++23-lambda-attributes` and
+`-Wnullability-completeness` for C++ only from clang 21, because 15.2's
+libc++ 21 headers use C++20 constructs in older language modes. World
+builds with `-Wsystem-headers -Werror`, so with clang 19 every C++ program
+failed (libdevdctl first). `0025` applies the same three from clang 19.
+Re-check `COMPILER_VERSION` gates above the pinned clang at every base move.
+
+## `0026`: no zfsd, no libdevdctl
+
+zfsd (off by default, never started on NextBSD) and libdevdctl (its only
+user) are not built or installed, with their rc.d entry, `zfsd_enable` and
+`/var/db/zfsd` (nextbsd/nextbsd#1045).
+
 ## `0006`: public libzstd
 
 releng/15.2 builds `lib/libzstd` as a `PRIVATELIB` (`libprivatezstd.so.5`,
