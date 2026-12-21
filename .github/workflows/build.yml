@@ -35,6 +35,11 @@ env:
   # (nextbsd/nextbsd#796). The file is the same on both branches.
   BUILD_RELEASE: ${{ (github.base_ref || github.ref_name) == 'beta' && 'beta-build' || 'continuous' }}
   FREEBSD_BRANCH: releng/15.1
+  # The NextBSD version this world is built for: the kernel's abi/ABI
+  # (nextbsd-kernel). __FreeBSD_version is worked out from it below, the same
+  # way the kernel does; nextbsd-pkg fails a build where the two disagree.
+  # Changed by hand with the kernel's (wiki: Minor-Version-Bump).
+  NEXTBSD_VERSION: 27.1.0
   # Full FreeBSD world, EXTERNAL ports-llvm19 toolchain via --cross-bindir: NO base
   # compiler is built or installed. WITHOUT_TOOLCHAIN=yes gates the cross-tools
   # clang/lld off (the external clang compiles the world). A shipped base compiler
@@ -114,8 +119,9 @@ jobs:
             '.if ${.CURDIR:M*/libexec/rtld-elf}' \
             'CFLAGS+= -DSTANDARD_LIBRARY_PATH=\"/lib:/usr/lib:/usr/lib/system:/System/Library/Libraries:/usr/X11/lib:/usr/local/lib\"' \
             '.endif' >> /etc/make.conf
-          # NextBSD's __FreeBSD_version (nextbsd-kernel#376): 2700000 for the
-          # NextBSD 27.0.0 kernel, on the releng/15.1 API. Only this define;
+          # NextBSD's __FreeBSD_version (nextbsd-kernel#376), from
+          # NEXTBSD_VERSION: major*100000 + minor*1000 + patch*10 (27.1.0 ->
+          # 2701000), on the releng/15.1 API. Only this define;
           # REVISION, BRANCH and newvers.sh stay as they are. It reaches
           # <osreldate.h> and every binary's ELF ABI note (pkg reads /bin/sh's
           # and /usr/bin/uname's). It must match the kernel's: kexts carry
@@ -124,9 +130,12 @@ jobs:
           FBSD_VER_RE='^#define[[:space:]]+__FreeBSD_version[[:space:]]+'
           n=$(grep -Ec "${FBSD_VER_RE}[0-9]{7}([[:space:]]|$)" "$PARAM_H" || true)
           [ "$n" = 1 ] || { echo "::error::$PARAM_H: expected one '#define __FreeBSD_version NNNNNNN', found $n"; exit 1; }
-          sed -i -E "s/(${FBSD_VER_RE})[0-9]{7}([[:space:]]|$)/\12700000\2/" "$PARAM_H"
-          grep -Eq "${FBSD_VER_RE}2700000([[:space:]]|$)" "$PARAM_H" \
-            || { echo "::error::$PARAM_H: __FreeBSD_version is not 2700000 after the edit"; exit 1; }
+          FBSD_VERSION=$(echo "$NEXTBSD_VERSION" | awk -F. 'NF == 3 { printf "%d%02d%02d0", $1, $2, $3 }')
+          echo "$FBSD_VERSION" | grep -Eqx '[1-9][0-9]{6}' \
+            || { echo "::error::NEXTBSD_VERSION '$NEXTBSD_VERSION' gives no 7-digit __FreeBSD_version"; exit 1; }
+          sed -i -E "s/(${FBSD_VER_RE})[0-9]{7}([[:space:]]|$)/\1${FBSD_VERSION}\2/" "$PARAM_H"
+          grep -Eq "${FBSD_VER_RE}${FBSD_VERSION}([[:space:]]|$)" "$PARAM_H" \
+            || { echo "::error::$PARAM_H: __FreeBSD_version is not $FBSD_VERSION after the edit"; exit 1; }
           grep -En "${FBSD_VER_RE}" "$PARAM_H"
           ./tools/build/make.py --cross-bindir="${CROSS_BINDIR}" \
             TARGET=${{ matrix.target }} TARGET_ARCH=${{ matrix.target_arch }} ${WORLD_FLAGS} \
