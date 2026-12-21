@@ -21,3 +21,4 @@
 0021-NextBSD-loader-bootenv-and-boot-r-at-the-prompt.patch
 0022-NextBSD-loader-the-Startup-Manager.patch
 0023-NextBSD-libarchive-install-libarchive.pc.patch
+0024-NextBSD-libcasper-keep-the-pdfork-PD_NOWAITPID-fallb.patch
