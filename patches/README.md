@@ -353,3 +353,23 @@ Software.app's catalog asks for `libcurl libarchive` and linked without
 `libarchive.pc` in upstream's form, with the version from `archive.h` and
 `Libs.private` from `LIBADD`, and installs it through `PCFILES` as `libz.pc`
 is.
+
+## `0027`: the loader leaves the firmware's screen untouched
+
+In a graphical boot the loader paints nothing: no background fill, no
+logo, and not the black clear that the firmware's console `SetMode()` does
+in `efi_cons_probe()`. The vendor logo stays until the kernel paints its
+splash, and the loader knows no splash colors or images (the kernel reads
+`bootsplash_style` and draws its built-in logo).
+
+- The `boot_video` record keeps the framebuffer fields and `v_flags`;
+  `bg_rgb`, `fg_rgb` and the logo and spinner rectangles stay `0`, "not
+  given", and no `MODINFOMD_SPLASH` image is handed over. The kernel
+  already falls back to its own geometry and logo then.
+- A boot that falls back to text calls `SetMode()` in `cons_update_mode()`,
+  so text consoles are unchanged. Leaving graphics mode (Esc at start, a
+  key on the serial port, a failed boot, a loader panic) still draws the
+  text console and replays the kept text.
+- The Startup Manager (`0022`) is unchanged: when it shows, it draws.
+- `gop_autoresize` still calls `SetMode()` when the panel's native mode
+  differs from the current one (the screen blanks then, as `0012` notes).
