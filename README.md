@@ -34,7 +34,7 @@ Before buildworld, the NextBSD source patches in [`patches/`](patches/) are
 applied to the image's `/usr/src` with `git apply`, in the order listed in
 [`patches/series`](patches/series) (the same layout as `nextbsd-kernel`). The
 step logs each patch and fails the build if one does not apply. The current
-series keeps the releng/15.1 code paths that upstream gates on
+series keeps the releng/15.2 code paths that upstream gates on
 `__FreeBSD_version` 16.x values, and makes `crtbrand`'s ELF ABI note follow
 `sys/sys/param.h` again, so world builds correctly once NextBSD sets
 `__FreeBSD_version` to 2700000 (nextbsd/nextbsd-kernel#376). It also makes
@@ -121,7 +121,7 @@ for their own build dependency, so a base compiler would never get used — it o
 bloats the ISO and, as the single heaviest compile in `buildworld` (per arch),
 dominated the CI cost: shipping base clang/lld pushed the base build from ~20
 minutes to ~1h51m for zero downstream benefit. The LLVM/clang version, when the
-external toolchain is bumped, is whatever `releng/15.1`'s `contrib/llvm-project`
+external toolchain is bumped, is whatever `releng/15.2`'s `contrib/llvm-project`
 carries.
 
 If `nextbsd-userland` ever starts shipping its own `clang`/`cc`, the self-policing

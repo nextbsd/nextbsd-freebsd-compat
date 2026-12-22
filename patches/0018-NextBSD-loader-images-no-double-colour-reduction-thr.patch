@@ -28,11 +28,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 21 insertions(+)
 
 diff --git a/stand/common/gfx_fb.c b/stand/common/gfx_fb.c
-index 98b4c0190..71a636109 100644
+index 093f13b89..422cda7ed 100644
 --- a/stand/common/gfx_fb.c
 +++ b/stand/common/gfx_fb.c
-@@ -849,6 +849,18 @@ gfxfb_shadow_fill(uint32_t *BltBuffer,
- 	}
+@@ -926,6 +926,18 @@ gfxfb_shadow_vid_to_vid(uint32_t SourceX, uint32_t SourceY,
+ 	gfx_shadow_mark_dirty(DestinationX, DestinationY, Width, h);
  }
  
 +/* NextBSD: will gfxfb_blt() go through GOP Blt()? */
@@ -50,7 +50,7 @@ index 98b4c0190..71a636109 100644
  int
  gfxfb_blt(void *BltBuffer, GFXFB_BLT_OPERATION BltOperation,
      uint32_t SourceX, uint32_t SourceY,
-@@ -1995,6 +2007,15 @@ gfx_fb_putimage(png_t *png, uint32_t ux1, uint32_t uy1, uint32_t ux2,
+@@ -2178,6 +2190,15 @@ gfx_fb_putimage(png_t *png, uint32_t ux1, uint32_t uy1, uint32_t ux2,
  	    ffs(gfx_state.tg_fb.fb_mask_green) + 1);
  	bs = 8 - (fls(gfx_state.tg_fb.fb_mask_blue) -
  	    ffs(gfx_state.tg_fb.fb_mask_blue) + 1);
@@ -66,6 +66,3 @@ index 98b4c0190..71a636109 100644
  
  	uint32_t hc = 0;
  	for (y = 0; y < fheight; y++) {
--- 
-2.54.0 (Apple Git-157)
-

@@ -34,7 +34,7 @@ env:
   # from: `continuous` on main, `beta-build` on the beta branch
   # (nextbsd/nextbsd#796). The file is the same on both branches.
   BUILD_RELEASE: ${{ (github.base_ref || github.ref_name) == 'beta' && 'beta-build' || 'continuous' }}
-  FREEBSD_BRANCH: releng/15.1
+  FREEBSD_BRANCH: releng/15.2
   # The NextBSD version this world is built for: the kernel's abi/ABI
   # (nextbsd-kernel). __FreeBSD_version is worked out from it below, the same
   # way the kernel does; nextbsd-pkg fails a build where the two disagree.
@@ -121,7 +121,7 @@ jobs:
             '.endif' >> /etc/make.conf
           # NextBSD's __FreeBSD_version (nextbsd-kernel#376), from
           # NEXTBSD_VERSION: major*100000 + minor*1000 + patch*10 (27.1.0 ->
-          # 2701000), on the releng/15.1 API. Only this define;
+          # 2701000), on the releng/15.2 API. Only this define;
           # REVISION, BRANCH and newvers.sh stay as they are. It reaches
           # <osreldate.h> and every binary's ELF ABI note (pkg reads /bin/sh's
           # and /usr/bin/uname's). It must match the kernel's: kexts carry

@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pkgdemon <noreply@example.invalid>
+Date: Mon, 21 Dec 2026 14:46:51 -0600
+Subject: [PATCH] NextBSD: libcasper: keep the pdfork(PD_NOWAITPID) fallback
+
+15.2's casper_pdfork() retries without PD_NOWAITPID on EINVAL, for kernels
+that predate the flag, and compiles that out from __FreeBSD_version
+1700000. NextBSD's __FreeBSD_version (27xxxxx) is above that, which would
+drop the fallback, though a NextBSD world can still run on an older kernel
+while it is upgraded or switched between channels. Keep it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ lib/libcasper/libcasper/libcasper_impl.h | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/lib/libcasper/libcasper/libcasper_impl.h b/lib/libcasper/libcasper/libcasper_impl.h
+index 682a71fff..ec123f882 100644
+--- a/lib/libcasper/libcasper/libcasper_impl.h
++++ b/lib/libcasper/libcasper/libcasper_impl.h
+@@ -54,7 +54,12 @@ casper_pdfork(int *fdp)
+ 	pid_t pid;
+ 
+ 	pid = pdfork(fdp, PD_NOWAITPID);
+-#if __FreeBSD_version < 1700000
++	/*
++	 * NextBSD: __FreeBSD_version is 27xxxxx, which would compile the
++	 * fallback below out. Keep it: a NextBSD world can run on an older
++	 * kernel while it is upgraded or moved to another channel.
++	 */
++#if __FreeBSD_version < 1700000 || __FreeBSD_version >= 2700000
+ 	/*
+ 	 * Kernels predating PD_NOWAITPID (introduced in 15.2) reject the
+ 	 * flag with EINVAL before creating a child, so retrying without

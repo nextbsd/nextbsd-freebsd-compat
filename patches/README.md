@@ -1,7 +1,7 @@
 # patches/
 
 World source patches applied on top of the toolchain image's baked
-`/usr/src` (a shallow `git clone` of `nextbsd/freebsd-src` `releng/15.1`),
+`/usr/src` (a shallow `git clone` of `nextbsd/freebsd-src` `releng/15.2`),
 with `git apply`, in the order listed in [`series`](series). The same layout
 as [`nextbsd-kernel/patches`](https://github.com/nextbsd/nextbsd-kernel/tree/main/patches).
 
@@ -32,7 +32,7 @@ so anything in `series` is treated as a filename. Keep it to real patch names.
 ## Adding a patch
 
 ```sh
-cd /usr/src                  # a nextbsd/freebsd-src releng/15.1 checkout,
+cd /usr/src                  # a nextbsd/freebsd-src releng/15.2 checkout,
                              # at the SHA the toolchain image bakes
 # ... edit files, commit ...
 git format-patch -1 -o /path/to/nextbsd-freebsd-compat/patches/
@@ -49,24 +49,42 @@ patch when the base branch moves: they are carried, not owned.
 ## Current series: `__FreeBSD_version` 2700000
 
 NextBSD's kernel moves to `__FreeBSD_version` 2700000 (NextBSD 27.0.0,
-still on the releng/15.1 API; nextbsd/nextbsd-kernel#376). Upstream code in
-the releng/15.1 tree that compares `__FreeBSD_version` against 16.x values
-would then take the 16.x path against 15.1 headers. A full-tree audit found
-these world sites; each patch keeps the releng/15.1 behaviour unconditionally.
-At today's 1501000 every patch is a no-op: it keeps the code that is compiled
+still on the releng/15.2 API; nextbsd/nextbsd-kernel#376). Upstream code in
+the releng/15.2 tree that compares `__FreeBSD_version` against 16.x values
+would then take the 16.x path against 15.2 headers. A full-tree audit found
+these world sites; each patch keeps the releng/15.2 behaviour unconditionally.
+At a stock 15.x `__FreeBSD_version` every patch is a no-op: it keeps the code that is compiled
 now.
 
 | patch | site | effect |
 |---|---|---|
-| `0001` | `lib/csu/common/crtbrand.S` | ABI note is `__FreeBSD_version` again, not the `1501000` that upstream 96841ea08d hard-coded, so every binary's note follows `param.h` |
-| `0002` | `sys/contrib/openzfs/module/nvpair/nvpair.c` | drops the `>= 1600010` clause: keeps the variadic releng/15.1 `xdrproc_t` callbacks |
-| `0003` | `sbin/devd/devd.cc` | keeps the releng/15.1 `system="kern"` error, not `#error "Remove this gross hack"` |
+| `0001` | `lib/csu/common/crtbrand.S` | ABI note is `__FreeBSD_version` again, not the `1501000`/`1502000` that upstream hard-codes (96841ea08d and its releng/15.2 successor), so every binary's note follows `param.h` |
+| `0002` | `sys/contrib/openzfs/module/nvpair/nvpair.c` | drops the `>= 1600010` clause: keeps the variadic releng/15.2 `xdrproc_t` callbacks |
+| `0003` | `sbin/devd/devd.cc` | keeps the releng/15.2 `system="kern"` error, not `#error "Remove this gross hack"` |
 | `0004` | `usr.sbin/ctladm/ctladm.c` | keeps `ctladm port -l/-q/-x` |
 | `0005` | `sys/sys/efiio.h` | keeps `efi_get_table_ioc`/`efi_waketime_ioc` for `efitable` and `efiwake` |
+| `0024` | `lib/libcasper/libcasper/libcasper_impl.h` | keeps `casper_pdfork()`'s retry without `PD_NOWAITPID` (new in releng/15.2), which upstream compiles out from 1700000, so a NextBSD world still works on an older kernel during an upgrade or channel switch |
+
+## `0025`: clang 19 on releng/15.2
+
+NextBSD keeps clang 19.1.7 for all of 27.x (an LTS compiler; the
+freebsd-base-bump skill). releng/15.2's `share/mk/bsd.sys.mk` turns off
+`-Wc++20-extensions`, `-Wc++23-lambda-attributes` and
+`-Wnullability-completeness` for C++ only from clang 21, because 15.2's
+libc++ 21 headers use C++20 constructs in older language modes. World
+builds with `-Wsystem-headers -Werror`, so with clang 19 every C++ program
+failed (libdevdctl first). `0025` applies the same three from clang 19.
+Re-check `COMPILER_VERSION` gates above the pinned clang at every base move.
+
+## `0026`: no zfsd, no libdevdctl
+
+zfsd (off by default, never started on NextBSD) and libdevdctl (its only
+user) are not built or installed, with their rc.d entry, `zfsd_enable` and
+`/var/db/zfsd` (nextbsd/nextbsd#1045).
 
 ## `0006`: public libzstd
 
-releng/15.1 builds `lib/libzstd` as a `PRIVATELIB` (`libprivatezstd.so.5`,
+releng/15.2 builds `lib/libzstd` as a `PRIVATELIB` (`libprivatezstd.so.5`,
 headers in `/usr/include/private/zstd`, no `.pc`). NextBSD has no ports, so
 programs built for it need base's zstd as an ordinary library
 (nextbsd/nextbsd#611). `0006` installs it under zstd's own SONAME,
@@ -108,7 +126,7 @@ the kernel refuses the file. Devices and netdump are unchanged.
 
 ## `0009`: virtual_oss Bluetooth backend
 
-releng/15.1's `lib/virtual_oss` builds only the `null` and `oss` backends,
+releng/15.2's `lib/virtual_oss` builds only the `null` and `oss` backends,
 so `voss_bt.so` was missing: `virtual_oss -P /dev/bluetooth/<addr>` exited,
 and `virtual_bt_speaker` exited at startup because it dlsyms its AVDTP
 acceptor from that file (nextbsd/nextbsd#485). `0009` builds `bt` when

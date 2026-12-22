@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pkgdemon <noreply@example.invalid>
+Date: Mon, 21 Dec 2026 15:51:49 -0600
+Subject: [PATCH] NextBSD: bsd.sys.mk: libc++ 21's C++ warning exceptions from
+ clang 19
+
+releng/15.2 turns off -Wc++20-extensions, -Wc++23-lambda-attributes and
+-Wnullability-completeness for C++ only from clang 21, the compiler it
+ships, because its libc++ 21 headers use C++20 constructs in older
+language modes. NextBSD keeps clang 19.1.7 for all of 27.x, and world
+builds with -Wsystem-headers -Werror, so lib/libdevdctl failed with
+'explicit(bool) is a C++20 extension'. Apply the same three from clang 19,
+which knows all of them.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ share/mk/bsd.sys.mk | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/share/mk/bsd.sys.mk b/share/mk/bsd.sys.mk
+index e53370a0a..bfb7f9265 100644
+--- a/share/mk/bsd.sys.mk
++++ b/share/mk/bsd.sys.mk
+@@ -93,7 +93,11 @@ CWARNFLAGS.clang+=	-Wno-error=unused-but-set-parameter
+ # Similar to gcc >= 8.1 -Wno-error=cast-function-type below
+ CWARNFLAGS.clang+=	-Wno-error=cast-function-type-mismatch
+ .endif
+-.if ${COMPILER_TYPE} == "clang" && ${COMPILER_VERSION} >= 210000
++# NextBSD: from clang 19, not 21. NextBSD builds releng/15.2 with its LTS
++# clang 19.1.7, and 15.2's libc++ 21 headers use C++20 constructs in older
++# language modes, which clang 19 reports under -Wsystem-headers -Werror.
++# clang 19 knows all three flags.
++.if ${COMPILER_TYPE} == "clang" && ${COMPILER_VERSION} >= 190000
+ CXXWARNFLAGS.clang+=	-Wno-c++20-extensions
+ CXXWARNFLAGS.clang+=	-Wno-c++23-lambda-attributes
+ CXXWARNFLAGS.clang+=	-Wno-nullability-completeness

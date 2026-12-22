@@ -1,4 +1,4 @@
-From 6668904e915d25d4939e88eb0751ae96ce53144d Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: pkgdemon <jpm820@gmail.com>
 Date: Sat, 31 Oct 2026 22:41:56 -0500
 Subject: [PATCH] NextBSD: libzstd: install as public libzstd.so.1 with headers
@@ -42,7 +42,7 @@ Refs nextbsd/nextbsd#611. Carried out-of-tree for NextBSD.
  7 files changed, 35 insertions(+), 8 deletions(-)
 
 diff --git a/ObsoleteFiles.inc b/ObsoleteFiles.inc
-index 1fc7ffb53..ae3194349 100644
+index dd81f8550..8b9dc170d 100644
 --- a/ObsoleteFiles.inc
 +++ b/ObsoleteFiles.inc
 @@ -51,6 +51,13 @@
@@ -56,14 +56,14 @@ index 1fc7ffb53..ae3194349 100644
 +OLD_FILES+=usr/lib/libprivatezstd.so
 +OLD_LIBS+=usr/lib/libprivatezstd.so.5
 +
- # 20261020: Regenerate trust store
- OLD_FILES+=usr/share/certs/trusted/Atos_TrustedRoot_2011.pem
- OLD_FILES+=usr/share/certs/trusted/SecureSign_Root_CA12.pem
+ # 20261103: Removed <sys/kpilite.h>
+ OLD_FILES+=usr/include/sys/kpilite.h
+ 
 diff --git a/lib/libzstd/Makefile b/lib/libzstd/Makefile
-index 82e9d2a5b..11f708cfe 100644
+index 1930723c1..ea6162bae 100644
 --- a/lib/libzstd/Makefile
 +++ b/lib/libzstd/Makefile
-@@ -36,7 +36,9 @@ SRCS=	entropy_common.c \
+@@ -33,7 +33,9 @@ SRCS=	entropy_common.c \
  	hist.c \
  	fastcover.c
  WARNS?=	2
@@ -74,7 +74,7 @@ index 82e9d2a5b..11f708cfe 100644
  CFLAGS+=	-I${ZSTDDIR}/lib -I${ZSTDDIR}/lib/common -DXXH_NAMESPACE=ZSTD_ \
  		-DZSTD_MULTITHREAD=1 -fvisibility=hidden
  LIBADD=	pthread
-@@ -46,8 +48,6 @@ LIBADD=	pthread
+@@ -43,8 +45,6 @@ LIBADD=	pthread
  # explicitly disable assembly.
  CFLAGS+=	-DZSTD_DISABLE_ASM
  
@@ -82,8 +82,8 @@ index 82e9d2a5b..11f708cfe 100644
 -
  ZSTDDIR=	${SRCTOP}/sys/contrib/zstd
  .PATH:	${ZSTDDIR}/lib/common ${ZSTDDIR}/lib/compress \
- 	${ZSTDDIR}/lib/decompress ${ZSTDDIR}/lib/deprecated \
-@@ -76,4 +76,24 @@ CFLAGS.zstd_decompress_block.c+=	-fno-tree-vectorize
+ 	${ZSTDDIR}/lib/decompress \
+@@ -73,4 +73,24 @@ CFLAGS.zstd_decompress_block.c+=	-fno-tree-vectorize
  SRCS+=	zstd_kfreebsd.c
  .endif
  
@@ -134,7 +134,7 @@ index 955e3c4eb..70f904d01 100644
  
  # enforce -lpthread, -lc, and -lsys to always be the last in that exact order
 diff --git a/share/mk/src.libnames.mk b/share/mk/src.libnames.mk
-index 945df6076..685b129b4 100644
+index 205b8e426..63aadec88 100644
 --- a/share/mk/src.libnames.mk
 +++ b/share/mk/src.libnames.mk
 @@ -35,8 +35,7 @@ _PRIVATELIBS=	\
@@ -169,10 +169,10 @@ index 8dfc2c50c..a744e1497 100644
  # Clear requires tput, and it's a shell script so it won't be crunched
  CRUNCH_PROGS_usr.bin+=	tput
 diff --git a/tools/build/Makefile b/tools/build/Makefile
-index e1ccfa21d..0401c00cc 100644
+index 128444ccc..993b6fe37 100644
 --- a/tools/build/Makefile
 +++ b/tools/build/Makefile
-@@ -506,7 +506,6 @@ INSTALLDIR_LIST= \
+@@ -515,7 +515,6 @@ INSTALLDIR_LIST= \
  	usr/include/openssl \
  	usr/include/private/ucl \
  	usr/include/private/yaml \
@@ -180,6 +180,3 @@ index e1ccfa21d..0401c00cc 100644
  	usr/lib \
  	usr/libdata/pkgconfig \
  	usr/libexec
--- 
-2.54.0 (Apple Git-157)
-
