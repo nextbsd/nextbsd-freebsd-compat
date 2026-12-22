@@ -216,7 +216,7 @@ byte-identical copy of nextbsd-kernel's
 The boot.efi paint (nextbsd/nextbsd-freebsd-compat#79). In boot-video
 graphics mode, `loader.lua` paints in one pass right after
 `efi-autoresizecons`: the `bootsplash_style` background (`black`
-`#000000`, also when unset, or `grey` `#5F6770`) as one exact-RGB fill;
+`#000000`, also when unset, or `grey` `#BEBEBE`) as one exact-RGB fill;
 the NextBSD logo centred on `height/2` at 1x or 2x; and spinner frame 0,
 40 px (80 px at 2x), white on black or black on grey (no longer since
 `0020`).
