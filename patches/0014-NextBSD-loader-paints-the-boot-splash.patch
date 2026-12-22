@@ -9,7 +9,7 @@ graphics mode, loader.lua paints in one pass right after
 efi-autoresizecons, once the console is at the panel's native mode:
 
 - the bootsplash_style background, as one exact-RGB VideoFill
-  (gfx.fb_fill_rgb): black #000000 (also when unset) or grey #5F6770;
+  (gfx.fb_fill_rgb): black #000000 (also when unset) or grey #BEBEBE;
 - the NextBSD logo, centred with its vertical centre at height / 2, at
   1x or 2x (2x with HIDPI or from 1440 lines up);
 - spinner frame 0, 40 px (80 px at 2x), centred with its top 40% of the
