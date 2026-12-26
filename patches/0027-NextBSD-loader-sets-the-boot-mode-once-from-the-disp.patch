@@ -1,0 +1,163 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pkgdemon <noreply@example.invalid>
+Date: Fri, 25 Dec 2026 19:01:18 -0600
+Subject: [PATCH] NextBSD: loader sets the boot mode once, from the display's
+ EDID
+
+E93 (nextbsd/nextbsd#1062). On a graphics boot loader.efi plays the
+Mac firmware's part for the display mode: it picks the mode once,
+before the splash is drawn, and nothing changes it after that.
+
+- efi-autoresizecons, which loader.lua runs right before the splash
+  paint, sets the boot mode in boot-video graphics mode: the EDID's
+  preferred timing (the first detailed timing descriptor; always so
+  in EDID 1.4, in 1.3 when the feature byte says so), if the GOP
+  offers a mode of that size.  The EDID is the GOP handle's
+  EFI_EDID_ACTIVE, else EFI_EDID_DISCOVERED, as gop get reads it.
+- Without an EDID, or when the GOP has no mode of that size or
+  SetMode() fails, the mode the firmware lit the display in stays.
+  The loader never guesses a mode.
+- SetMode() runs only when the mode actually changes (it clears the
+  screen), and the console geometry is then refreshed, so the splash
+  and the boot_video record (v_width, v_height, v_rowBytes) describe
+  the chosen mode.  The record's layout is unchanged.
+- The stock auto-resize never runs on a graphics boot, so
+  efi_max_resolution can't change the mode again after the splash.
+  Text boots (-v, -s, a serial console, anything that drops to text
+  before the splash) keep the stock behaviour, where the default
+  efi_max_resolution="1x1" leaves the firmware's mode.
+- One line on the loader's text ring and the serial mirror says what
+  was chosen and why, e.g. "Boot mode: 1920x1080 from the EDID (the
+  firmware's was 1024x768)" or "Boot mode: 800x600, the firmware's
+  (no EDID)".
+
+Carried out-of-tree for NextBSD.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ stand/efi/loader/framebuffer.c | 105 +++++++++++++++++++++++++++++++++
+ 1 file changed, 105 insertions(+)
+
+diff --git a/stand/efi/loader/framebuffer.c b/stand/efi/loader/framebuffer.c
+index d0542ff..8b1f0e5 100644
+--- a/stand/efi/loader/framebuffer.c
++++ b/stand/efi/loader/framebuffer.c
+@@ -931,6 +931,102 @@ gop_autoresize(void)
+ 	return (CMD_OK);
+ }
+ 
++/*
++ * NextBSD boot mode (E93, nextbsd/nextbsd#1062).  On a graphics boot the
++ * loader plays the Mac firmware's part: it picks the display mode once,
++ * from the display's EDID, before the splash is drawn, and nothing
++ * changes it after that.  The boot_video record carries that mode to the
++ * kernel, and every later stage adopts it.
++ *
++ * The mode is the EDID's preferred timing, when the GOP offers it.
++ * Without an EDID, or when the GOP has no mode of that size, the mode the
++ * firmware lit the display in stays: the loader never guesses.
++ */
++static bool boot_mode_chosen;
++
++/*
++ * The preferred timing is the first detailed timing descriptor: always in
++ * EDID 1.4, and in 1.3 when the feature byte says so.
++ */
++static bool
++efifb_edid_preferred(struct vesa_edid_info *edid, uint32_t *width,
++    uint32_t *height)
++{
++	if (edid == NULL)
++		return (false);
++	if (edid->header.revision < 4 &&
++	    (edid->display.supported_features &
++	    EDID_FEATURE_PREFERRED_TIMING_MODE) == 0)
++		return (false);
++	if (edid->detailed_timings[0].pixel_clock == 0)
++		return (false);
++	*width = GET_EDID_INFO_WIDTH(edid, 0);
++	*height = GET_EDID_INFO_HEIGHT(edid, 0);
++	return (*width > 0 && *width <= EDID_MAX_PIXELS &&
++	    *height > 0 && *height <= EDID_MAX_LINES);
++}
++
++static int
++gop_boot_mode(void)
++{
++	EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *info;
++	EFI_STATUS status;
++	UINTN infosz;
++	UINT32 mode, found, cur_w, cur_h;
++	uint32_t width, height;
++
++	if (boot_mode_chosen)
++		return (CMD_OK);
++	boot_mode_chosen = true;
++
++	cur_w = gop->Mode->Info->HorizontalResolution;
++	cur_h = gop->Mode->Info->VerticalResolution;
++	if (edid_info == NULL)
++		edid_info = efifb_gop_get_edid(gop_handle);
++	if (!efifb_edid_preferred(edid_info, &width, &height)) {
++		printf("Boot mode: %ux%u, the firmware's (no EDID)\n",
++		    cur_w, cur_h);
++		return (CMD_OK);
++	}
++	if (width == cur_w && height == cur_h) {
++		printf("Boot mode: %ux%u from the EDID, already set\n",
++		    width, height);
++		return (CMD_OK);
++	}
++
++	found = gop->Mode->MaxMode;
++	for (mode = 0; mode < gop->Mode->MaxMode; mode++) {
++		status = gop->QueryMode(gop, mode, &infosz, &info);
++		if (EFI_ERROR(status))
++			continue;
++		if (info->HorizontalResolution == width &&
++		    info->VerticalResolution == height &&
++		    info->PixelFormat < PixelFormatMax)
++			found = mode;
++		BS->FreePool(info);
++		if (found != gop->Mode->MaxMode)
++			break;
++	}
++	if (found == gop->Mode->MaxMode) {
++		printf("Boot mode: %ux%u, the firmware's (the GOP has no "
++		    "%ux%u mode for the EDID)\n", cur_w, cur_h, width, height);
++		return (CMD_OK);
++	}
++
++	status = gop->SetMode(gop, found);
++	if (EFI_ERROR(status)) {
++		printf("Boot mode: %ux%u, the firmware's (setting mode %u, "
++		    "%ux%u from the EDID, failed: %lu)\n", cur_w, cur_h, found,
++		    width, height, EFI_ERROR_CODE(status));
++		return (CMD_OK);
++	}
++	printf("Boot mode: %ux%u from the EDID (the firmware's was %ux%u)\n",
++	    width, height, cur_w, cur_h);
++	/* The new framebuffer geometry, for the splash and the record. */
++	(void) cons_update_mode(true);
++	return (CMD_OK);
++}
++
+ static int
+ text_autoresize()
+ {
+@@ -974,6 +1070,15 @@ command_autoresize(int argc, char *argv[])
+ 	if (textmode != NULL && strcmp(textmode, "0") != 0)
+ 		return (text_autoresize());
+ 
++	/*
++	 * NextBSD: a graphics boot sets its mode once, from the EDID
++	 * (gop_boot_mode()), and the stock auto-resize never changes it
++	 * after that, whatever efi_max_resolution says.  Text boots keep
++	 * the stock behaviour below.
++	 */
++	if (gop != NULL && efi_boot_video_display() == GRAPHICS_MODE)
++		return (gop_boot_mode());
++
+ 	if (gop != NULL)
+ 		return (gop_autoresize());
+ 
