@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pkgdemon <pkgdemonteam@gmail.com>
+Date: Mon, 28 Dec 2026 04:49:20 -0600
+Subject: [PATCH] NextBSD: loader graphical boot is opt-in (boot_splash="YES")
+
+nextbsd/nextbsd#1136 (E93). The boot splash belongs to the desktop, not
+to base. loader.lua, after loader.conf is read, now leaves boot-video
+graphics mode (efi_boot_video_text(), the path patch 0011 uses for
+boot_verbose and friends) unless loader.conf sets boot_splash="YES".
+The kernel then gets an FB_TEXT_MODE boot_video record and stays text.
+
+This is the Darwin shape: the booter's configuration decides, as
+com.apple.Boot.plist tells boot.efi, and only a system with a display
+server asks for the logo. NextBSD's desktop packages ship
+/boot/loader.conf.d/bootsplash-enable.conf with boot_splash="YES"
+(nextbsd-pkg, NextBSD-bootloader-splash). NextBSD Server never installs
+it, so it boots to a muted text console: loader text, a quiet screen
+while the kernel starts (boot_mutemsgs stays in base), then the login
+prompt. -v still shows every message.
+
+Ships with the nextbsd-pkg change that turns the splash on for the
+desktop, in the same upgrade, so an existing Desktop install never boots
+once without its splash.
+
+With graphics mode left at this point, the splash paint, the Startup
+Manager and the zero autoboot delay of graphics mode don't run on a text
+boot; the stock text loader (countdown, prompt, bootenv and boot -r at
+the prompt) is what a Server sees.
+
+Carried out-of-tree for NextBSD.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ stand/lua/loader.lua | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/stand/lua/loader.lua b/stand/lua/loader.lua
+index c0e46e8..116e970 100644
+--- a/stand/lua/loader.lua
++++ b/stand/lua/loader.lua
+@@ -43,6 +43,12 @@ config.load()
+ -- GOP console with no serial port in ConOut and no -v/-s; loader.conf can
+ -- still ask for text.  Leaving graphics mode replays the kept loader text.
+ -- Done before efi-autoresizecons, which redraws a text console as today.
++--
++-- The graphical boot is opt-in (nextbsd/nextbsd#1136): only a system with
++-- a display server asks for the splash, with boot_splash="YES" in a
++-- loader.conf.d file its desktop package ships, as com.apple.Boot.plist
++-- tells boot.efi.  Without it (NextBSD Server) the boot is text: loader
++-- text, then the kernel's muted console, then the login prompt.
+ local function bootVideoWantsText()
+ 	local function isSet(name)
+ 		local v = loader.getenv(name)
+@@ -50,7 +56,9 @@ local function bootVideoWantsText()
+ 	end
+ 	local console = loader.getenv("console") or ""
+ 	local eli = loader.getenv("geom_eli_passphrase_prompt") or ""
+-	return isSet("boot_verbose") or isSet("boot_single") or
++	local splash = loader.getenv("boot_splash") or ""
++	return splash:lower() ~= "yes" or
++	    isSet("boot_verbose") or isSet("boot_single") or
+ 	    isSet("boot_askname") or isSet("boot_serial") or
+ 	    isSet("boot_multicons") or console:find("comconsole") ~= nil or
+ 	    -- anything that waits for the user needs the text console
+-- 
+2.54.0 (Apple Git-157)
+

@@ -189,6 +189,19 @@ CI's OVMF/AAVMF list the UART in ConOut (the loader prints
 `Console: efi (0x20000000)`, `RB_MULTIPLE`), so CI stays in text mode and
 its serial output is unchanged.
 
+## `0029`: the graphical boot is opt-in
+
+The boot splash belongs to the desktop, not to base
+(nextbsd/nextbsd#1136). `loader.lua` leaves graphics mode, as `0011` does
+for `boot_verbose`, unless `loader.conf` sets `boot_splash="YES"`. The
+desktop packages set it (nextbsd-pkg's `NextBSD-bootloader-splash`, one
+file, `/boot/loader.conf.d/bootsplash-enable.conf`); NextBSD Server never
+installs it, so a Server boots to a muted text console: loader text, the
+kernel's quiet screen (`boot_mutemsgs`), then the login prompt. Like
+`com.apple.Boot.plist`, the booter's configuration decides. A text boot
+gets the stock loader: the autoboot countdown, the prompt, and `bootenv`
+and `boot -r` there; no splash and no Startup Manager.
+
 ## `0012`: exact-RGB fill; no GOP SetMode to the same mode
 
 Primitives for the boot splash (nextbsd/nextbsd-freebsd-compat#78).

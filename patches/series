@@ -26,3 +26,4 @@
 0026-NextBSD-no-zfsd-and-no-libdevdctl.patch
 0027-NextBSD-loader-sets-the-boot-mode-once-from-the-disp.patch
 0028-NextBSD-lock-1-without-v.patch
+0029-NextBSD-loader-graphical-boot-is-opt-in-boot_splash-YES.patch
