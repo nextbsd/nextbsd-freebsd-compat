@@ -1,0 +1,182 @@
+From a5d8b9b7bc78d614c1c274f32b7a2a76b8c4de9a Mon Sep 17 00:00:00 2001
+From: pkgdemon <noreply@example.invalid>
+Date: Sun, 27 Dec 2026 19:57:25 -0600
+Subject: [PATCH] NextBSD: lock(1) without -v
+
+NextBSD has one console and no virtual terminals (E93,
+nextbsd/nextbsd#1076): vt(4) keeps a single window and VT_LOCKSWITCH
+returns ENOTTY, so `lock -v` could only fail with "locking vty". The
+option, its VT_LOCKSWITCH calls and the <sys/consio.h> include go, and
+lock(1) no longer documents it or refers to vidcontrol(1), which base no
+longer ships (nextbsd/nextbsd#1129). `lock`, `-n`, `-p` and `-t` are
+unchanged.
+
+Carried out-of-tree for NextBSD.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ usr.bin/lock/lock.1 | 24 ++++--------------------
+ usr.bin/lock/lock.c | 31 +++----------------------------
+ 2 files changed, 7 insertions(+), 48 deletions(-)
+
+diff --git a/usr.bin/lock/lock.1 b/usr.bin/lock/lock.1
+index a221d1b..eb76e7b 100644
+--- a/usr.bin/lock/lock.1
++++ b/usr.bin/lock/lock.1
+@@ -28,7 +28,7 @@
+ .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ .\" SUCH DAMAGE.
+ .\"
+-.Dd December 11, 2020
++.Dd December 28, 2026
+ .Dt LOCK 1
+ .Os
+ .Sh NAME
+@@ -36,7 +36,7 @@
+ .Nd reserve a terminal
+ .Sh SYNOPSIS
+ .Nm
+-.Op Fl npv
++.Op Fl np
+ .Op Fl t Ar timeout
+ .Sh DESCRIPTION
+ The
+@@ -60,28 +60,12 @@ is used.
+ The time limit (default 15 minutes) is changed to
+ .Ar timeout
+ minutes.
+-.It Fl v
+-Disable switching virtual terminals while this terminal is locked.
+-This option is implemented in a way similar to the
+-.Fl S
+-option of
+-.Xr vidcontrol 1 ,
+-and thus has the same restrictions.
+-It is only available if the terminal in question is a
+-.Xr syscons 4
+-or
+-.Xr vt 4
+-virtual terminal.
+ .El
+ .Sh EXAMPLES
+-Lock the terminal for 5 minutes, disable switching virtual terminals and
++Lock the terminal for 5 minutes and
+ require the user's login password to unlock:
+ .Pp
+-.Dl $ lock -p -t 5 -v
+-.Sh SEE ALSO
+-.Xr vidcontrol 1 ,
+-.Xr syscons 4 ,
+-.Xr vt 4
++.Dl $ lock -p -t 5
+ .Sh HISTORY
+ The
+ .Nm
+diff --git a/usr.bin/lock/lock.c b/usr.bin/lock/lock.c
+index f2f13f6..6d52342 100644
+--- a/usr.bin/lock/lock.c
++++ b/usr.bin/lock/lock.c
+@@ -43,7 +43,6 @@
+ #include <sys/param.h>
+ #include <sys/stat.h>
+ #include <sys/signal.h>
+-#include <sys/consio.h>
+ 
+ #include <err.h>
+ #include <ctype.h>
+@@ -74,7 +73,6 @@ static struct timeval	zerotime;
+ static struct termios	tty, ntty;
+ static long		nexttime;		/* keep the timeout time */
+ static int		no_timeout;		/* lock terminal forever */
+-static int		vtyunlock;		/* Unlock flag and code. */
+ 
+ /*ARGSUSED*/
+ int
+@@ -86,7 +84,7 @@ main(int argc, char **argv)
+ 	struct itimerval ntimer, otimer;
+ 	struct tm *timp;
+ 	time_t timval;
+-	int ch, failures, pam_err, sectimeout, usemine, vtylock;
++	int ch, failures, pam_err, sectimeout, usemine;
+ 	char *ap, *ttynam, *tzn;
+ 	char hostname[MAXHOSTNAMELEN], s[BUFSIZ], s1[BUFSIZ];
+ 
+@@ -99,8 +97,7 @@ main(int argc, char **argv)
+ 	pw = NULL;
+ 	usemine = 0;
+ 	no_timeout = 0;
+-	vtylock = 0;
+-	while ((ch = getopt(argc, argv, "npt:v")) != -1)
++	while ((ch = getopt(argc, argv, "npt:")) != -1)
+ 		switch((char)ch) {
+ 		case 't':
+ 			if ((sectimeout = atoi(optarg)) <= 0)
+@@ -114,9 +111,6 @@ main(int argc, char **argv)
+ 		case 'n':
+ 			no_timeout = 1;
+ 			break;
+-		case 'v':
+-			vtylock = 1;
+-			break;
+ 		case '?':
+ 		default:
+ 			usage();
+@@ -181,19 +175,6 @@ main(int argc, char **argv)
+ 	ntimer.it_value = timeout;
+ 	if (!no_timeout)
+ 		setitimer(ITIMER_REAL, &ntimer, &otimer);
+-	if (vtylock) {
+-		/*
+-		 * If this failed, we want to err out; warn isn't good
+-		 * enough, since we don't want the user to think that
+-		 * everything is nice and locked because they got a
+-		 * "Key:" prompt.
+-		 */
+-		if (ioctl(0, VT_LOCKSWITCH, &vtylock) == -1) {
+-			(void)tcsetattr(0, TCSADRAIN|TCSASOFT, &tty);
+-			err(1, "locking vty");
+-		}
+-		vtyunlock = 0x2;
+-	}
+ 
+ 	/* header info */
+ 	if (pw != NULL)
+@@ -206,8 +187,6 @@ main(int argc, char **argv)
+ 	else
+ 		(void)printf(" timeout in %d minute%s.", sectimeout,
+ 		    sectimeout != 1 ? "s" : "");
+-	if (vtylock)
+-		(void)printf(" vty locked.");
+ 	(void)printf("\ntime now is %.20s%s%s", ap, tzn, ap + 19);
+ 
+ 	failures = 0;
+@@ -258,7 +237,7 @@ tryagain:
+ static void
+ usage(void)
+ {
+-	(void)fprintf(stderr, "usage: lock [-npv] [-t timeout]\n");
++	(void)fprintf(stderr, "usage: lock [-np] [-t timeout]\n");
+ 	exit(1);
+ }
+ 
+@@ -283,8 +262,6 @@ quit(int signo __unused)
+ {
+ 	(void)putchar('\n');
+ 	(void)tcsetattr(0, TCSADRAIN|TCSASOFT, &tty);
+-	if (vtyunlock)
+-		(void)ioctl(0, VT_LOCKSWITCH, &vtyunlock);
+ 	exit(0);
+ }
+ 
+@@ -293,8 +270,6 @@ bye(int signo __unused)
+ {
+ 	if (!no_timeout) {
+ 		(void)tcsetattr(0, TCSADRAIN|TCSASOFT, &tty);
+-		if (vtyunlock)
+-			(void)ioctl(0, VT_LOCKSWITCH, &vtyunlock);
+ 		(void)printf("lock: timeout\n");
+ 		exit(1);
+ 	}
+-- 
+2.54.0 (Apple Git-157)
+

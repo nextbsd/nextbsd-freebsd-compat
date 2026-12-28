@@ -82,6 +82,15 @@ zfsd (off by default, never started on NextBSD) and libdevdctl (its only
 user) are not built or installed, with their rc.d entry, `zfsd_enable` and
 `/var/db/zfsd` (nextbsd/nextbsd#1045).
 
+## `0028`: lock(1) without `-v`
+
+NextBSD has one console and no virtual terminals (nextbsd/nextbsd#1076),
+so `VT_LOCKSWITCH` returns `ENOTTY` and `lock -v` could only fail.
+`0028` removes the option and its `VT_LOCKSWITCH` calls from
+`usr.bin/lock`, and from lock(1) with its `vidcontrol(1)` reference
+(nextbsd/nextbsd#1129). The VT-only tools themselves (`vidcontrol`,
+`vidfont`, `kbdmap`, `moused`) are dropped by `scripts/superseded`.
+
 ## `0006`: public libzstd
 
 releng/15.2 builds `lib/libzstd` as a `PRIVATELIB` (`libprivatezstd.so.5`,
