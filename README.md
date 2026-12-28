@@ -81,6 +81,7 @@ that would be dead/conflicting weight, so the base drops them:
 | FreeBSD's pkg(7) bootstrap: `/usr/sbin/pkg`, `pkg.7`, its `pkg.freebsd.org` key in `/usr/share/keys/pkg/trusted/` | the real pkg(8) in base (`/usr/sbin/pkg`), from [`nextbsd-contrib`](https://github.com/nextbsd/nextbsd-contrib) (`src/pkg`) |
 | `/sbin/fastboot` `/sbin/fasthalt` and their man pages | `reboot` / `halt` (Apple's, from `system_cmds`, which hand the request to launchd) |
 | `/usr/sbin/powerd` and `powerd.8` (FreeBSD's CPU-frequency daemon) | Apple's `powerd` (`/System/Library/CoreServices/powerd.bundle/powerd`, job `org.nextbsd.powerd`), which sets the CPU's energy/performance preference by power source; the userland ships its own `powerd.8` |
+| the virtual-terminal console tools: `vidcontrol`, `vidfont`, `kbdmap`, `moused`, their man pages, `kbdmap(5)`, `moused.conf(5)`, `/usr/share/moused`, `/usr/share/vt/fonts`, `/usr/share/syscons` | nothing: NextBSD has one console and no VTs (nextbsd/nextbsd#1076, #1129). The display server owns the screen and its keymap; `kbdcontrol` stays for the console keymap (kbd(4) ioctls), and `lock` loses `-v` (patch `0028`) |
 | `libBlocksRuntime.so{,.0}` / `.a` (`/usr/lib`) | Apple's canonical copy in `/usr/lib/system` (base copy shadows it and breaks ObjC — missing `_Block_use_RR2`) |
 
 Every listed path is existence-asserted: a stale entry (base stopped shipping

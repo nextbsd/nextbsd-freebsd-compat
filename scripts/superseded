@@ -86,6 +86,29 @@
 /usr/sbin/powerd                    # Apple's powerd, in powerd.bundle
 /usr/share/man/man8/powerd.8.gz     # the userland's powerd(8)
 
+# The virtual-terminal console tools. NextBSD has one console and no
+# virtual terminals (E93, nextbsd/nextbsd#1076): vt(4) keeps a single window
+# and the VT mode, switching and CONS_* mode ioctls are gone, so these can only
+# fail. Nothing replaces them: the display server owns the screen (DRM master)
+# and keeps its own keymap settings, and nothing in NextBSD calls them
+# (VT audit, nextbsd/nextbsd#1123; nextbsd/nextbsd#1129). kbdcontrol stays: it
+# sets the console keymap, repeat rate and bell through kbd(4) ioctls, which
+# still work, and /usr/share/vt/keymaps stays with it. msconvd stays too: it
+# turns a serial mouse into an evdev device and has nothing to do with VTs.
+/usr/sbin/vidcontrol                # VT fonts, modes, colours, saver, -s switching
+/usr/sbin/vidfont                   # kbdmap's VT font menu (same binary)
+/usr/sbin/kbdmap                    # kbdcontrol -l <map> sets the keymap
+/usr/sbin/moused                    # text-console mouse via CONS_MOUSECTL; pointers are evdev
+/usr/share/man/man1/vidcontrol.1.gz
+/usr/share/man/man1/vidfont.1.gz
+/usr/share/man/man1/kbdmap.1.gz
+/usr/share/man/man5/kbdmap.5.gz     # kbdmap's INDEX file format
+/usr/share/man/man8/moused.8.gz
+/usr/share/man/man5/moused.conf.5.gz
+/usr/share/moused                   # moused's touchpad quirks
+/usr/share/vt/fonts                 # read only by vidcontrol -f and vidfont
+/usr/share/syscons                  # syscons(4) fonts, keymaps, screen maps; the kernel has only vt(4)
+
 # BlocksRuntime SHADOW (library, not a tool; NOT an exact-path collision, so the
 # collision guard misses it). FreeBSD ships libBlocksRuntime in /usr/lib; Apple
 # ships the canonical one in /usr/lib/system. rtld searches /usr/lib BEFORE
