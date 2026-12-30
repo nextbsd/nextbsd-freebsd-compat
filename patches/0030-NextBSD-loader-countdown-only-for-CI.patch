@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pkgdemon <pkgdemonteam@gmail.com>
+Date: Mon, 28 Dec 2026 14:46:09 -0600
+Subject: [PATCH] NextBSD: loader countdown only for CI's test VMs (SMBIOS sku
+ NextBSD-CI)
+
+Shipped images boot with autoboot_delay="0". CI's QEMU VMs report
+SMBIOS type 1 SKU "NextBSD-CI" and get the 5 s countdown their harness
+uses to reach the loader prompt.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ stand/lua/loader.lua | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/stand/lua/loader.lua b/stand/lua/loader.lua
+index 116e970..2880c09 100644
+--- a/stand/lua/loader.lua
++++ b/stand/lua/loader.lua
+@@ -39,6 +39,16 @@ local password = require("password")
+ 
+ config.load()
+ 
++-- NextBSD: images boot with no autoboot countdown (autoboot_delay="0" in
++-- base). CI's test VMs need one, to stop at the prompt and set the test
++-- contract, so CI says who it is in the machine's SMBIOS (QEMU
++-- -smbios type=1,sku=NextBSD-CI) and gets 5 seconds; no real machine reports
++-- that SKU. A graphics boot still skips the countdown (the boot-video and
++-- Startup Manager code below), as before.
++if loader.getenv("smbios.system.sku") == "NextBSD-CI" then
++	loader.setenv("autoboot_delay", "5")
++end
++
+ -- NextBSD boot-video mode.  loader.efi starts in graphics mode only on a
+ -- GOP console with no serial port in ConOut and no -v/-s; loader.conf can
+ -- still ask for text.  Leaving graphics mode replays the kept loader text.
+-- 
+2.54.0 (Apple Git-157)
+

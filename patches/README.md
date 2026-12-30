@@ -82,6 +82,15 @@ zfsd (off by default, never started on NextBSD) and libdevdctl (its only
 user) are not built or installed, with their rc.d entry, `zfsd_enable` and
 `/var/db/zfsd` (nextbsd/nextbsd#1045).
 
+## `0028`: lock(1) without `-v`
+
+NextBSD has one console and no virtual terminals (nextbsd/nextbsd#1076),
+so `VT_LOCKSWITCH` returns `ENOTTY` and `lock -v` could only fail.
+`0028` removes the option and its `VT_LOCKSWITCH` calls from
+`usr.bin/lock`, and from lock(1) with its `vidcontrol(1)` reference
+(nextbsd/nextbsd#1129). The VT-only tools themselves (`vidcontrol`,
+`vidfont`, `kbdmap`, `moused`) are dropped by `scripts/superseded`.
+
 ## `0006`: public libzstd
 
 releng/15.2 builds `lib/libzstd` as a `PRIVATELIB` (`libprivatezstd.so.5`,
@@ -179,6 +188,19 @@ or changes the mode.
 CI's OVMF/AAVMF list the UART in ConOut (the loader prints
 `Console: efi (0x20000000)`, `RB_MULTIPLE`), so CI stays in text mode and
 its serial output is unchanged.
+
+## `0029`: the graphical boot is opt-in
+
+The boot splash belongs to the desktop, not to base
+(nextbsd/nextbsd#1136). `loader.lua` leaves graphics mode, as `0011` does
+for `boot_verbose`, unless `loader.conf` sets `boot_splash="YES"`. The
+desktop packages set it (nextbsd-pkg's `NextBSD-bootloader-splash`, one
+file, `/boot/loader.conf.d/bootsplash-enable.conf`); NextBSD Server never
+installs it, so a Server boots to a muted text console: loader text, the
+kernel's quiet screen (`boot_mutemsgs`), then the login prompt. Like
+`com.apple.Boot.plist`, the booter's configuration decides. A text boot
+gets the stock loader: the autoboot countdown, the prompt, and `bootenv`
+and `boot -r` there; no splash and no Startup Manager.
 
 ## `0012`: exact-RGB fill; no GOP SetMode to the same mode
 
@@ -354,7 +376,7 @@ Software.app's catalog asks for `libcurl libarchive` and linked without
 `Libs.private` from `LIBADD`, and installs it through `PCFILES` as `libz.pc`
 is.
 
-## `0028`: the loader leaves the firmware's screen untouched
+## `0031`: the loader leaves the firmware's screen untouched
 
 In a graphical boot the loader paints nothing: no background fill, no
 logo, and not the black clear that the firmware's console `SetMode()` does
